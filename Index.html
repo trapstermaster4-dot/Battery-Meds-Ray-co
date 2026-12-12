@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battery Checker</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --border: #1f2d4a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--blue);
+    }
+
+    /* Visual Battery Graphic */
+    .battery-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 10px 0 26px;
+    }
+
+    .battery-cap {
+      width: 44px;
+      height: 10px;
+      background: #334155;
+      border-radius: 6px 6px 0 0;
+    }
+
+    .battery-body {
+      width: 150px;
+      height: 240px;
+      border: 4px solid #334155;
+      border-radius: 22px;
+      padding: 6px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      background: #0f172a;
+      overflow: hidden;
+    }
+
+    .battery-fill {
+      width: 100%;
+      height: 0%;
+      background: var(--green);
+      border-radius: 14px;
+      transition: height 0.6s ease, background-color 0.4s ease;
+      position: relative;
+    }
+
+    .battery-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 2;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+    }
+
+    .percent {
+      font-size: 2.5rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .bolt {
+      font-size: 1.4rem;
+      margin-top: 6px;
+      display: none;
+      animation: pulse 1.2s infinite;
+    }
+
+    .charging .bolt {
+      display: block;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.2); opacity: 0.7; }
+    }
+
+    /* Stats Grid */
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    /* Tip Banner */
+    .tip-box {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #082f49;
+    }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .sim-slider {
+      margin-top: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .sim-slider.active {
+      display: flex;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="header">
+      <h1>Battery Checker</h1>
+      <span class="badge" id="modeBadge">Checking API...</span>
+    </div>
+
+    <div class="battery-wrapper" id="batteryWrapper">
+      <div class="battery-cap"></div>
+      <div class="battery-body">
+        <div class="battery-fill" id="batteryFill"></div>
+        <div class="battery-overlay">
+          <div class="percent" id="percentText">--%</div>
+          <div class="bolt">⚡ Charging</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Status</div>
+        <div class="stat-value" id="statusText">Detecting...</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Condition</div>
+        <div class="stat-value" id="healthText">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Time to Full</div>
+        <div class="stat-value" id="chargeTimeText">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Time Remaining</div>
+        <div class="stat-value" id="dischargeTimeText">--</div>
+      </div>
+    </div>
+
+    <div class="tip-box" id="tipBox">
+      Reading device battery telemetry...
+    </div>
+
+    <div class="controls">
+      <button class="btn-primary" id="refreshBtn">Refresh Now</button>
+      <button class="btn-secondary" id="demoBtn">Test Demo Mode</button>
+    </div>
+
+    <div class="sim-slider" id="simControls">
+      <label for="simRange">Simulated Level: <strong id="simVal">65%</strong></label>
+      <input type="range" id="simRange" min="1" max="100" value="65" />
+    </div>
+  </div>
+
+  <script>
+    const modeBadge = document.getElementById("modeBadge");
+    const batteryWrapper = document.getElementById("batteryWrapper");
+    const batteryFill = document.getElementById("batteryFill");
+    const percentText = document.getElementById("percentText");
+    const statusText = document.getElementById("statusText");
+    const healthText = document.getElementById("healthText");
+    const chargeTimeText = document.getElementById("chargeTimeText");
+    const dischargeTimeText = document.getElementById("dischargeTimeText");
+    const tipBox = document.getElementById("tipBox");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const demoBtn = document.getElementById("demoBtn");
+    const simControls = document.getElementById("simControls");
+    const simRange = document.getElementById("simRange");
+    const simVal = document.getElementById("simVal");
+
+    let batteryRef = null;
+    let isDemoMode = false;
+    let demoCharging = false;
+
+    function formatSeconds(sec) {
+      if (!isFinite(sec) || sec <= 0) return "Calculating...";
+      const hrs = Math.floor(sec / 3600);
+      const mins = Math.floor((sec % 3600) / 60);
+      if (hrs > 0) return `${hrs}h ${mins}m`;
+      return `${mins}m`;
+    }
+
+    function updateUI({ level, charging, chargingTime, dischargingTime }) {
+      const pct = Math.round(level * 100);
+      percentText.textContent = `${pct}%`;
+      batteryFill.style.height = `${pct}%`;
+
+      // Color coding based on percentage
+      if (pct <= 20) {
+        batteryFill.style.background = "var(--red)";
+        healthText.textContent = "Low Power";
+        healthText.style.color = "var(--red)";
+      } else if (pct <= 50) {
+        batteryFill.style.background = "var(--amber)";
+        healthText.textContent = "Moderate";
+        healthText.style.color = "var(--amber)";
+      } else {
+        batteryFill.style.background = "var(--green)";
+        healthText.textContent = "Good";
+        healthText.style.color = "var(--green)";
+      }
+
+      // Charging state
+      if (charging) {
+        batteryWrapper.classList.add("charging");
+        statusText.textContent = pct === 100 ? "Fully Charged" : "Plugged In";
+        chargeTimeText.textContent = pct === 100 ? "Done" : formatSeconds(chargingTime);
+        dischargeTimeText.textContent = "On AC Power";
+      } else {
+        batteryWrapper.classList.remove("charging");
+        statusText.textContent = "Discharging";
+        chargeTimeText.textContent = "Unplugged";
+        dischargeTimeText.textContent = formatSeconds(dischargingTime);
+      }
+
+      // Smart tip
+      if (charging && pct >= 85 && pct < 100) {
+        tipBox.textContent = "Tip: Unplugging around 80–85% helps reduce long-term lithium-ion battery wear.";
+      } else if (!charging && pct <= 20) {
+        tipBox.textContent = "Warning: Battery is below 20%. Lower screen brightness and close background apps.";
+      } else if (charging) {
+        tipBox.textContent = "Charging normally. Avoid heavy gaming while plugged in to keep battery heat low.";
+      } else {
+        tipBox.textContent = "Battery level is healthy. Live listener is active and updates automatically.";
+      }
+    }
+
+    function readRealBattery() {
+      if (!batteryRef) return;
+      isDemoMode = false;
+      simControls.classList.remove("active");
+      demoBtn.textContent = "Test Demo Mode";
+      modeBadge.textContent = "Live Device API";
+      modeBadge.style.color = "var(--green)";
+      modeBadge.style.background = "rgba(34, 197, 94, 0.15)";
+
+      updateUI({
+        level: batteryRef.level,
+        charging: batteryRef.charging,
+        chargingTime: batteryRef.chargingTime,
+        dischargingTime: batteryRef.dischargingTime
+      });
+    }
+
+    async function initBattery() {
+      if (!("getBattery" in navigator)) {
+        modeBadge.textContent = "API Unsupported";
+        modeBadge.style.color = "var(--amber)";
+        tipBox.textContent =
+          "This WebView doesn't expose navigator.getBattery(). Open preview in Chrome or tap 'Test Demo Mode' below.";
+        enableDemo();
+        return;
+      }
+
+      try {
+        batteryRef = await navigator.getBattery();
+        readRealBattery();
+
+        // Listen for real-time hardware changes
+        batteryRef.addEventListener("levelchange", readRealBattery);
+        batteryRef.addEventListener("chargingchange", readRealBattery);
+        batteryRef.addEventListener("chargingtimechange", readRealBattery);
+        batteryRef.addEventListener("dischargingtimechange", readRealBattery);
+      } catch (err) {
+        modeBadge.textContent = "Fallback Mode";
+        tipBox.textContent = "Could not read hardware battery directly. Switched to Demo Mode.";
+        enableDemo();
+      }
+    }
+
+    function enableDemo() {
+      isDemoMode = true;
+      simControls.classList.add("active");
+      demoBtn.textContent = "Toggle Plugged In";
+      modeBadge.textContent = "Demo Simulation";
+      modeBadge.style.color = "var(--amber)";
+      modeBadge.style.background = "rgba(245, 158, 11, 0.15)";
+
+      const val = Number(simRange.value);
+      simVal.textContent = `${val}%`;
+      updateUI({
+        level: val / 100,
+        charging: demoCharging,
+        chargingTime: (100 - val) * 45,
+        dischargingTime: val * 280
+      });
+    }
+
+    refreshBtn.addEventListener("click", () => {
+      if (isDemoMode) {
+        enableDemo();
+      } else {
+        readRealBattery();
+      }
+    });
+
+    demoBtn.addEventListener("click", () => {
+      if (!isDemoMode) {
+        enableDemo();
+      } else {
+        demoCharging = !demoCharging;
+        enableDemo();
+      }
+    });
+
+    simRange.addEventListener("input", enableDemo);
+
+    initBattery();
+  </script>
+</body>
+</html>
